@@ -15,6 +15,7 @@ Samples = npt.NDArray[np.float32]
 Mode = Literal["idle", "recording", "transcribing"]
 Key = Literal["enter", "shift_enter", "ctrl_backspace", "backspace"]
 Which = Literal["current", "previous"]
+Command = Literal["enter", "shift_enter", "ctrl_backspace", "delete_typed", "flag"]
 COMMAND_PHRASES: tuple[str, ...] = (
     "enter",
     "new line",

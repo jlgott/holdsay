@@ -1,0 +1,11 @@
+# talk settings. Restart talk after editing.
+hotkey = "ctrl_l"          # a pynput Key name: ctrl_l, ctrl_r, caps_lock, f9, ...
+model = "moonshine-tiny"   # a folder name inside models/
+dev = true                 # true: save every recording to log/audio/ (bug-hunt phase)
+
+[commands]                 # "what you say" = "what it does"
+"enter" = "enter"
+"new line" = "shift_enter"
+"backspace" = "ctrl_backspace"
+"delete line" = "delete_typed"
+"flag that" = "flag"
