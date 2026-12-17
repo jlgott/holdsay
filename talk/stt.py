@@ -1,4 +1,4 @@
-"""Moonshine tiny speech to text with onnxruntime. Greedy decoding, no KV cache."""
+"""Moonshine speech to text with onnxruntime. Greedy decoding, no KV cache."""
 
 import json
 from dataclasses import dataclass
@@ -25,13 +25,44 @@ class Moonshine:
     head_dim: int
 
 
+ONNX_DTYPES: dict[str, type[np.generic]] = {
+    "tensor(float)": np.float32,
+    "tensor(float16)": np.float16,
+    "tensor(int64)": np.int64,
+    "tensor(bool)": np.bool_,
+}
+
+
+def find_onnx(model_dir: Path, pattern: str) -> Path:
+    """The one file in model_dir/onnx matching the pattern; error if none or several."""
+    found = sorted((model_dir / "onnx").glob(pattern))
+    if len(found) != 1:
+        names = [p.name for p in found]
+        raise ValueError(
+            f"{model_dir}: need exactly one onnx/{pattern}, found {len(found)} {names}"
+        )
+    return found[0]
+
+
+def cast_inputs(
+    session: ort.InferenceSession,
+    inputs: dict[str, npt.NDArray[np.generic]],
+) -> dict[str, npt.NDArray[np.generic]]:
+    """Cast each input to the dtype the session declares (fp16 models need this)."""
+    declared = {i.name: i.type for i in session.get_inputs()}
+    return {
+        name: array.astype(ONNX_DTYPES.get(declared.get(name, ""), array.dtype))
+        for name, array in inputs.items()
+    }
+
+
 def load_model(model_dir: Path) -> Moonshine:
     encoder = ort.InferenceSession(
-        str(model_dir / "onnx" / "encoder_model_uint8.onnx"),
+        str(find_onnx(model_dir, "encoder_model*.onnx")),
         providers=["CPUExecutionProvider"],
     )
     decoder = ort.InferenceSession(
-        str(model_dir / "onnx" / "decoder_model_merged_uint8.onnx"),
+        str(find_onnx(model_dir, "decoder_model_merged*.onnx")),
         providers=["CPUExecutionProvider"],
     )
     tokenizer = Tokenizer.from_file(str(model_dir / "tokenizer.json"))
@@ -75,22 +106,22 @@ def next_token(
     hidden: npt.NDArray[np.float32],
     tokens: list[int],
 ) -> int:
-    inputs: dict[
-        str, npt.NDArray[np.float32] | npt.NDArray[np.int64] | npt.NDArray[np.bool_]
-    ] = {
+    inputs: dict[str, npt.NDArray[np.generic]] = {
         "input_ids": np.array([tokens], dtype=np.int64),
         "encoder_hidden_states": hidden,
         "use_cache_branch": np.array([False], dtype=np.bool_),
     }
     inputs.update(empty_past(model))
-    outputs = model.decoder.run(["logits"], inputs)
+    outputs = model.decoder.run(["logits"], cast_inputs(model.decoder, inputs))
     logits = np.asarray(outputs[0], dtype=np.float32)
     return int(np.argmax(logits[0, -1]))
 
 
 def transcribe(model: Moonshine, samples: npt.NDArray[np.float32]) -> str:
     audio = normalise(samples.astype(np.float32)).reshape(1, -1)
-    encoded = model.encoder.run(None, {"input_values": audio})
+    encoded = model.encoder.run(
+        None, cast_inputs(model.encoder, {"input_values": audio})
+    )
     hidden = np.asarray(encoded[0], dtype=np.float32)
     max_tokens = max(1, int(len(samples) / SAMPLE_RATE * TOKENS_PER_SECOND))
     tokens: list[int] = [START_TOKEN]
