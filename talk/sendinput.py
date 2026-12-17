@@ -1,11 +1,15 @@
 """Windows SendInput through ctypes only. One call per batch of keys."""
 
 import ctypes
+import time
 from ctypes import wintypes
 
 INPUT_KEYBOARD: int = 1
 KEYEVENTF_KEYUP: int = 0x0002
 KEYEVENTF_UNICODE: int = 0x0004
+
+CHUNK_UNITS: int = 32
+CHUNK_PAUSE_S: float = 0.01
 
 VK_BACK: int = 0x08
 VK_RETURN: int = 0x0D
@@ -71,15 +75,35 @@ def send(items: list[INPUT]) -> None:
         )
 
 
+def chunk_units(units: list[int], size: int) -> list[list[int]]:
+    """Split units into chunks of at most `size`, never ending on a high surrogate."""
+    chunks: list[list[int]] = []
+    start = 0
+    while start < len(units):
+        end = min(start + size, len(units))
+        if end < len(units) and 0xD800 <= units[end - 1] <= 0xDBFF and end - start > 1:
+            end -= 1
+        chunks.append(units[start:end])
+        start = end
+    return chunks
+
+
 def type_unicode(text: str) -> None:
-    """Type text as unicode key events, one per UTF-16 code unit (pairs for emoji)."""
+    """Type text as unicode key events, one per UTF-16 code unit (pairs for emoji).
+
+    Sent in small chunks with a short pause: some apps drop the tail of a big batch.
+    """
     data = text.encode("utf-16-le")
     units = [int.from_bytes(data[i : i + 2], "little") for i in range(0, len(data), 2)]
-    items: list[INPUT] = []
-    for unit in units:
-        items.append(key_input(0, unit, KEYEVENTF_UNICODE))
-        items.append(key_input(0, unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP))
-    send(items)
+    chunks = chunk_units(units, CHUNK_UNITS)
+    for index, chunk in enumerate(chunks):
+        if index > 0:
+            time.sleep(CHUNK_PAUSE_S)
+        items: list[INPUT] = []
+        for unit in chunk:
+            items.append(key_input(0, unit, KEYEVENTF_UNICODE))
+            items.append(key_input(0, unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP))
+        send(items)
 
 
 def press_vk(vk: int, times: int, modifiers: tuple[int, ...]) -> None:
