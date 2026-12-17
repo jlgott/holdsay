@@ -42,8 +42,8 @@ from talk.sendinput import (
     VK_RETURN,
     VK_SHIFT,
     SendInputError,
+    paste_text,
     press_vk,
-    type_unicode,
 )
 from talk.stt import Moonshine, transcribe
 
@@ -199,7 +199,7 @@ def run_effect(effect: Effect, edges: Edges) -> None:
             worker.start()
         case TypeText(text=text):
             try:
-                type_unicode(text)
+                paste_text(text)
             except SendInputError as error:
                 edges.actions.put(Failed(f"typing failed: {error}"))
         case Press(key=key, times=times):

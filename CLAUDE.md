@@ -33,7 +33,7 @@ Python first, all bugs fixed in Python, then a straight port to Rust. So:
 - Fully offline. No network calls at runtime, no telemetry. Model files live in `models/` inside this folder.
 - Hyper portable: copy the folder, `uv sync`, run. Python only via a `uv` venv in this folder, never system pip.
 - Few dependencies. Ask before adding one.
-- Type text as keystrokes, not via the clipboard.
+- Insert text by pasting: save the clipboard text, set it, Ctrl+V, restore it.
 - One change per commit.
 
 ## Layout
@@ -41,7 +41,7 @@ Python first, all bugs fixed in Python, then a straight port to Rust. So:
 - `talk/core.py` — State, Action, Effect types and the pure `update`. No imports of IO libraries.
 - `talk/stt.py` — Moonshine ONNX: `transcribe(audio) -> str`.
 - `talk/edges.py` — hotkey listener, mic recorder, typer, effect runner.
-- `talk/sendinput.py` — Windows `SendInput` via ctypes: `type_unicode` and `press_vk`, one call per batch.
+- `talk/sendinput.py` — Windows `SendInput` via ctypes: `press_vk` (one `SendInput` call per batch) and `paste_text` (clipboard paste).
 - `talk/settings.py` — load and validate `settings.toml`.
 - `settings.toml` — hotkey, model, dev mode, spoken commands. The one place to change them.
 - `talk/main.py` — wiring and the loop only.
