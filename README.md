@@ -19,3 +19,5 @@ Log: every action goes to log/YYYY-MM-DD.jsonl. Replay one: `uv run python -m ho
 Model: Moonshine tiny by Useful Sensors (Moonshine AI), MIT license, from onnx-community/moonshine-tiny-ONNX. See models/moonshine-tiny-fp32/LICENSE.
 
 Design rules: see CLAUDE.md (state + action -> new state).
+
+License: MIT for the holdsay code (see LICENSE). The model has its own MIT notice (see models/moonshine-tiny-fp32/LICENSE).
