@@ -41,5 +41,7 @@ Python first, all bugs fixed in Python, then a straight port to Rust. So:
 - `talk/core.py` — State, Action, Effect types and the pure `update`. No imports of IO libraries.
 - `talk/stt.py` — Moonshine ONNX: `transcribe(audio) -> str`.
 - `talk/edges.py` — hotkey listener, mic recorder, typer, effect runner.
+- `talk/settings.py` — load and validate `settings.toml`.
+- `settings.toml` — hotkey, model, dev mode, spoken commands. The one place to change them.
 - `talk/main.py` — wiring and the loop only.
 - `models/moonshine-tiny/` — encoder/decoder uint8 ONNX + tokenizer, from onnx-community/moonshine-tiny-ONNX.

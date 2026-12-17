@@ -5,20 +5,24 @@ from pathlib import Path
 
 from pynput import keyboard
 
-from talk.core import Action, State, update
+from talk.core import Action, Started, State, update
 from talk.edges import Edges, Mic, run_effect, start_hotkey_listener
 from talk.log import LOG_DIR, append_action
+from talk.settings import load_settings
 from talk.stt import load_model
 
-MODEL_DIR = Path(__file__).resolve().parent.parent / "models" / "moonshine-tiny"
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def main() -> None:
+    settings = load_settings(ROOT / "settings.toml")
+    model = load_model(ROOT / "models" / settings.model)
     actions: queue.Queue[Action] = queue.Queue()
-    edges = Edges(actions, load_model(MODEL_DIR), Mic(), keyboard.Controller())
-    start_hotkey_listener(actions, keyboard.Key.ctrl_l)
+    edges = Edges(actions, model, Mic(), keyboard.Controller())
+    start_hotkey_listener(actions, keyboard.Key[settings.hotkey])
+    actions.put(Started(settings.model, settings.dev, settings.commands))
     state = State("idle", "", False, ())
-    print("Ready. Hold Right Ctrl and speak. Ctrl+C to quit.")
+    print(f"Ready. Hold {settings.hotkey} and speak. Ctrl+C to quit.")
     while True:
         action = actions.get()
         append_action(LOG_DIR, action)
