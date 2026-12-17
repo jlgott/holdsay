@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
+from typing import Protocol
 
 import numpy as np
 import numpy.typing as npt
@@ -15,6 +16,7 @@ import sounddevice as sd
 from pynput import keyboard
 
 from talk.core import (
+    MIN_SAMPLES,
     SAMPLE_RATE,
     Action,
     AudioCaptured,
@@ -95,6 +97,18 @@ def on_release(
         actions.put(HotkeyUp())
 
 
+LLKHF_INJECTED = 0x10
+
+
+class KeyData(Protocol):
+    flags: int
+
+
+def ignore_injected(msg: int, data: KeyData) -> bool:
+    """pynput win32 filter: False hides our own SendInput keys from the callbacks."""
+    return not data.flags & LLKHF_INJECTED
+
+
 def start_hotkey_listener(
     actions: queue.Queue[Action], hotkey: keyboard.Key
 ) -> keyboard.Listener:
@@ -102,6 +116,7 @@ def start_hotkey_listener(
     listener = keyboard.Listener(
         on_press=partial(on_press, actions, hotkey, held),
         on_release=partial(on_release, actions, hotkey, held),
+        win32_event_filter=ignore_injected,
     )
     listener.start()
     return listener
@@ -133,12 +148,14 @@ def stop_mic(mic: Mic) -> npt.NDArray[np.float32]:
         mic.stream.stop()
         mic.stream.close()
         mic.stream = None
-    mic.previous_samples = mic.last_samples
     if len(mic.chunks) == 0:
-        mic.last_samples = np.zeros(0, dtype=np.float32)
+        samples = np.zeros(0, dtype=np.float32)
     else:
-        mic.last_samples = np.concatenate(mic.chunks)
-    return mic.last_samples
+        samples = np.concatenate(mic.chunks)
+    if len(samples) >= MIN_SAMPLES:
+        mic.previous_samples = mic.last_samples
+        mic.last_samples = samples
+    return samples
 
 
 def transcribe_job(
