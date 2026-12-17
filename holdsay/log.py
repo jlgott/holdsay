@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from talk.core import (
+from holdsay.core import (
     SAMPLE_RATE,
     Action,
     AudioCaptured,

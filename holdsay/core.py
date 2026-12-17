@@ -25,7 +25,7 @@ Commands = tuple[tuple[str, Command], ...]  # (what you say, what it does)
 @dataclass(frozen=True, slots=True)
 class State:
     mode: Mode
-    last_typed: str  # exact string talk last typed, leading space included
+    last_typed: str  # exact string holdsay last typed, leading space included
     dev: bool
     commands: Commands
 

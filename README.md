@@ -1,11 +1,11 @@
-# talk
+# holdsay
 
 Offline push-to-talk dictation for Windows. Moonshine tiny (fp32 ONNX) runs on your CPU. Nothing leaves the machine.
 
 Run:
 
     uv sync
-    uv run python -m talk.main
+    uv run python -m holdsay.main
 
 Hold the hotkey (Left Ctrl by default), speak, release. The text is pasted into the focused window; your clipboard is restored afterwards.
 Ctrl+C in the console to quit.
@@ -14,7 +14,7 @@ Spoken commands at the end of a recording: "enter", "new line", "backspace", "de
 
 Hotkey, model, spoken commands and dev mode: edit settings.toml, then restart.
 
-Log: every action goes to log/YYYY-MM-DD.jsonl. Replay one: `uv run python -m talk.replay log/<file>.jsonl`.
+Log: every action goes to log/YYYY-MM-DD.jsonl. Replay one: `uv run python -m holdsay.replay log/<file>.jsonl`.
 
 Model: Moonshine tiny by Useful Sensors (Moonshine AI), MIT license, from onnx-community/moonshine-tiny-ONNX. See models/moonshine-tiny-fp32/LICENSE.
 

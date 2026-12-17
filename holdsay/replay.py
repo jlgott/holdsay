@@ -3,8 +3,8 @@
 import sys
 from pathlib import Path
 
-from talk.core import State, update
-from talk.log import parse_action
+from holdsay.core import State, update
+from holdsay.log import parse_action
 
 
 def replay(path: Path) -> None:

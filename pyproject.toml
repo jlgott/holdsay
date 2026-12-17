@@ -1,5 +1,5 @@
 [project]
-name = "talk"
+name = "holdsay"
 version = "0.1.0"
 description = "Offline push-to-talk dictation"
 requires-python = ">=3.11"

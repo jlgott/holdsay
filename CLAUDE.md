@@ -1,4 +1,4 @@
-# talk — rules for every agent
+# holdsay — rules for every agent
 
 Offline push-to-talk dictation for Windows. Hold a hotkey, speak, release: the words are typed into whatever window has focus (Claude Code terminal, browser text box). Nothing leaves the machine.
 
@@ -38,11 +38,11 @@ Python first, all bugs fixed in Python, then a straight port to Rust. So:
 
 ## Layout
 
-- `talk/core.py` — State, Action, Effect types and the pure `update`. No imports of IO libraries.
-- `talk/stt.py` — Moonshine ONNX: `transcribe(audio) -> str`.
-- `talk/edges.py` — hotkey listener, mic recorder, typer, effect runner.
-- `talk/sendinput.py` — Windows `SendInput` via ctypes: `press_vk` (one `SendInput` call per batch) and `paste_text` (clipboard paste).
-- `talk/settings.py` — load and validate `settings.toml`.
+- `holdsay/core.py` — State, Action, Effect types and the pure `update`. No imports of IO libraries.
+- `holdsay/stt.py` — Moonshine ONNX: `transcribe(audio) -> str`.
+- `holdsay/edges.py` — hotkey listener, mic recorder, typer, effect runner.
+- `holdsay/sendinput.py` — Windows `SendInput` via ctypes: `press_vk` (one `SendInput` call per batch) and `paste_text` (clipboard paste).
+- `holdsay/settings.py` — load and validate `settings.toml`.
 - `settings.toml` — hotkey, model, dev mode, spoken commands. The one place to change them.
-- `talk/main.py` — wiring and the loop only.
+- `holdsay/main.py` — wiring and the loop only.
 - `models/moonshine-tiny-fp32/` — encoder/decoder fp32 ONNX + tokenizer. Any one precision variant per folder works; pick it in `settings.toml`.

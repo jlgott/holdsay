@@ -5,11 +5,11 @@ from pathlib import Path
 
 from pynput import keyboard
 
-from talk.core import Action, Started, State, update
-from talk.edges import Edges, Mic, run_effect, start_hotkey_listener
-from talk.log import LOG_DIR, append_action
-from talk.settings import load_settings
-from talk.stt import load_model
+from holdsay.core import Action, Started, State, update
+from holdsay.edges import Edges, Mic, run_effect, start_hotkey_listener
+from holdsay.log import LOG_DIR, append_action
+from holdsay.settings import load_settings
+from holdsay.stt import load_model
 
 ROOT = Path(__file__).resolve().parent.parent
 

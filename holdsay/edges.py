@@ -15,7 +15,7 @@ import numpy.typing as npt
 import sounddevice as sd
 from pynput import keyboard
 
-from talk.core import (
+from holdsay.core import (
     MIN_SAMPLES,
     SAMPLE_RATE,
     Action,
@@ -37,8 +37,8 @@ from talk.core import (
     Transcribe,
     TypeText,
 )
-from talk.log import LOG_DIR
-from talk.sendinput import (
+from holdsay.log import LOG_DIR
+from holdsay.sendinput import (
     VK_BACK,
     VK_CONTROL,
     VK_RETURN,
@@ -47,7 +47,7 @@ from talk.sendinput import (
     paste_text,
     press_vk,
 )
-from talk.stt import Moonshine, transcribe
+from holdsay.stt import Moonshine, transcribe
 
 
 @dataclass(slots=True)

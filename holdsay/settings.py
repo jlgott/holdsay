@@ -7,7 +7,7 @@ from typing import get_args
 
 from pynput import keyboard
 
-from talk.core import Command, to_command
+from holdsay.core import Command, to_command
 
 COMMAND_NAMES: tuple[str, ...] = get_args(Command)
 
