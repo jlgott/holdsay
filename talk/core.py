@@ -71,7 +71,12 @@ class FlagSaved:
     path: str
 
 
-Action = Started | HotkeyDown | HotkeyUp | AudioCaptured | TextReady | Failed | FlagSaved
+@dataclass(frozen=True, slots=True, eq=False)
+class AudioSaved:
+    path: str
+
+
+Action = Started | HotkeyDown | HotkeyUp | AudioCaptured | TextReady | Failed | FlagSaved | AudioSaved
 
 
 # Effects: things to do
@@ -109,11 +114,16 @@ class SaveFlag:
 
 
 @dataclass(frozen=True, slots=True, eq=False)
+class SaveRecording:
+    pass
+
+
+@dataclass(frozen=True, slots=True, eq=False)
 class Log:
     message: str
 
 
-Effect = StartMic | StopMic | Transcribe | TypeText | Press | SaveFlag | Log
+Effect = StartMic | StopMic | Transcribe | TypeText | Press | SaveFlag | SaveRecording | Log
 
 
 def clean_word(word: str) -> str:
@@ -182,12 +192,14 @@ def update(state: State, action: Action) -> tuple[State, list[Effect]]:
         case "transcribing", AudioCaptured(samples=samples):
             if len(samples) < MIN_SAMPLES:
                 return replace(state, mode="idle"), []
+            if state.dev:
+                return state, [Transcribe(samples), SaveRecording()]
             return state, [Transcribe(samples)]
         case "transcribing", TextReady(text=text):
             if text.strip() == "":
                 return replace(state, mode="idle"), []
             return finish(state, text)
-        case _, FlagSaved():
+        case _, FlagSaved() | AudioSaved():
             return state, []
         case _, Failed(message=message):
             return replace(state, mode="idle"), [Log(message)]

@@ -11,6 +11,7 @@ from talk.core import (
     SAMPLE_RATE,
     Action,
     AudioCaptured,
+    AudioSaved,
     Command,
     Failed,
     FlagSaved,
@@ -83,5 +84,7 @@ def parse_action(line: str) -> Action:
             return Failed(str(data["message"]))
         case "FlagSaved":
             return FlagSaved(str(data["path"]))
+        case "AudioSaved":
+            return AudioSaved(str(data["path"]))
         case name:
             raise ValueError(f"unknown action in log: {name}")

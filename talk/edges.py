@@ -18,6 +18,7 @@ from talk.core import (
     SAMPLE_RATE,
     Action,
     AudioCaptured,
+    AudioSaved,
     Effect,
     Failed,
     FlagSaved,
@@ -27,6 +28,7 @@ from talk.core import (
     Log,
     Press,
     SaveFlag,
+    SaveRecording,
     StartMic,
     StopMic,
     TextReady,
@@ -145,11 +147,11 @@ def press_key(typer: keyboard.Controller, key: Key, times: int) -> None:
                 typer.tap(keyboard.Key.backspace)
 
 
-def save_flag(samples: npt.NDArray[np.float32], flags_dir: Path) -> str:
+def save_wav(samples: npt.NDArray[np.float32], folder: Path) -> str:
     """Write samples as 16 kHz mono 16-bit wav. Return the path."""
-    flags_dir.mkdir(parents=True, exist_ok=True)
+    folder.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H-%M-%S-%fZ")
-    path = flags_dir / f"{stamp}.wav"
+    path = folder / f"{stamp}.wav"
     pcm = (np.clip(samples, -1.0, 1.0) * 32767).astype("<i2")
     with wave.open(str(path), "wb") as file:
         file.setnchannels(1)
@@ -184,6 +186,10 @@ def run_effect(effect: Effect, edges: Edges) -> None:
                 samples = edges.mic.previous_samples
             else:
                 samples = edges.mic.last_samples
-            edges.actions.put(FlagSaved(save_flag(samples, LOG_DIR / "flags")))
+            edges.actions.put(FlagSaved(save_wav(samples, LOG_DIR / "flags")))
+        case SaveRecording():
+            edges.actions.put(
+                AudioSaved(save_wav(edges.mic.last_samples, LOG_DIR / "audio"))
+            )
         case Log(message=message):
             print(message)
