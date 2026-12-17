@@ -36,6 +36,15 @@ from talk.core import (
     TypeText,
 )
 from talk.log import LOG_DIR
+from talk.sendinput import (
+    VK_BACK,
+    VK_CONTROL,
+    VK_RETURN,
+    VK_SHIFT,
+    SendInputError,
+    press_vk,
+    type_unicode,
+)
 from talk.stt import Moonshine, transcribe
 
 
@@ -61,7 +70,6 @@ class Edges:
     actions: queue.Queue[Action]
     model: Moonshine
     mic: Mic
-    typer: keyboard.Controller
 
 
 def on_press(
@@ -147,19 +155,16 @@ def transcribe_job(
         actions.put(Failed(f"transcribe failed: {error}"))
 
 
-def press_key(typer: keyboard.Controller, key: Key, times: int) -> None:
-    for _ in range(times):
-        match key:
-            case "enter":
-                typer.tap(keyboard.Key.enter)
-            case "shift_enter":
-                with typer.pressed(keyboard.Key.shift):
-                    typer.tap(keyboard.Key.enter)
-            case "ctrl_backspace":
-                with typer.pressed(keyboard.Key.ctrl):
-                    typer.tap(keyboard.Key.backspace)
-            case "backspace":
-                typer.tap(keyboard.Key.backspace)
+def press_key(key: Key, times: int) -> None:
+    match key:
+        case "enter":
+            press_vk(VK_RETURN, times, ())
+        case "shift_enter":
+            press_vk(VK_RETURN, times, (VK_SHIFT,))
+        case "ctrl_backspace":
+            press_vk(VK_BACK, times, (VK_CONTROL,))
+        case "backspace":
+            press_vk(VK_BACK, times, ())
 
 
 def save_wav(samples: npt.NDArray[np.float32], folder: Path) -> str:
@@ -193,9 +198,15 @@ def run_effect(effect: Effect, edges: Edges) -> None:
             )
             worker.start()
         case TypeText(text=text):
-            edges.typer.type(text)
+            try:
+                type_unicode(text)
+            except SendInputError as error:
+                edges.actions.put(Failed(f"typing failed: {error}"))
         case Press(key=key, times=times):
-            press_key(edges.typer, key, times)
+            try:
+                press_key(key, times)
+            except SendInputError as error:
+                edges.actions.put(Failed(f"key press failed: {error}"))
         case SaveFlag(which=which):
             if which == "previous":
                 samples = edges.mic.previous_samples

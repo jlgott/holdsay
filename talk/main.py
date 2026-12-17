@@ -18,7 +18,7 @@ def main() -> None:
     settings = load_settings(ROOT / "settings.toml")
     model = load_model(ROOT / "models" / settings.model)
     actions: queue.Queue[Action] = queue.Queue()
-    edges = Edges(actions, model, Mic(), keyboard.Controller())
+    edges = Edges(actions, model, Mic())
     start_hotkey_listener(actions, keyboard.Key[settings.hotkey])
     actions.put(Started(settings.model, settings.dev, settings.commands))
     state = State("idle", "", False, ())
