@@ -2,6 +2,7 @@
 
 import queue
 import threading
+import time
 from dataclasses import dataclass, field
 from functools import partial
 
@@ -106,7 +107,10 @@ def transcribe_job(
     samples: npt.NDArray[np.float32],
 ) -> None:
     try:
-        actions.put(TextReady(transcribe(model, samples)))
+        started = time.perf_counter()
+        text = transcribe(model, samples)
+        elapsed_ms = round((time.perf_counter() - started) * 1000)
+        actions.put(TextReady(text, elapsed_ms))
     except Exception as error:  # noqa: BLE001 - a worker thread must report, never die
         actions.put(Failed(f"transcribe failed: {error}"))
 

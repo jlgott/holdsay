@@ -47,6 +47,7 @@ class AudioCaptured:
 @dataclass(frozen=True, slots=True, eq=False)
 class TextReady:
     text: str
+    transcribe_ms: int
 
 
 @dataclass(frozen=True, slots=True, eq=False)
