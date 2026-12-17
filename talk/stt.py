@@ -1,5 +1,6 @@
 """Moonshine tiny speech to text with onnxruntime. Greedy decoding, no KV cache."""
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -12,9 +13,6 @@ SAMPLE_RATE: int = 16000
 TOKENS_PER_SECOND: int = 6
 START_TOKEN: int = 1
 END_TOKEN: int = 2
-NUM_LAYERS: int = 6
-NUM_HEADS: int = 8
-HEAD_DIM: int = 36
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,6 +20,9 @@ class Moonshine:
     encoder: ort.InferenceSession
     decoder: ort.InferenceSession
     tokenizer: Tokenizer
+    num_layers: int
+    num_heads: int
+    head_dim: int
 
 
 def load_model(model_dir: Path) -> Moonshine:
@@ -34,7 +35,21 @@ def load_model(model_dir: Path) -> Moonshine:
         providers=["CPUExecutionProvider"],
     )
     tokenizer = Tokenizer.from_file(str(model_dir / "tokenizer.json"))
-    return Moonshine(encoder, decoder, tokenizer)
+    config: dict[str, int] = json.loads(
+        (model_dir / "config.json").read_text(encoding="utf-8")
+    )
+    num_heads = config["decoder_num_key_value_heads"]
+    head_dim = config.get(
+        "head_dim", config["hidden_size"] // config["decoder_num_attention_heads"]
+    )
+    return Moonshine(
+        encoder,
+        decoder,
+        tokenizer,
+        config["decoder_num_hidden_layers"],
+        num_heads,
+        head_dim,
+    )
 
 
 def normalise(samples: npt.NDArray[np.float32]) -> npt.NDArray[np.float32]:
@@ -45,10 +60,10 @@ def normalise(samples: npt.NDArray[np.float32]) -> npt.NDArray[np.float32]:
     return (samples * (0.5 / peak)).astype(np.float32)
 
 
-def empty_past() -> dict[str, npt.NDArray[np.float32]]:
+def empty_past(model: Moonshine) -> dict[str, npt.NDArray[np.float32]]:
     past: dict[str, npt.NDArray[np.float32]] = {}
-    empty = np.zeros((1, NUM_HEADS, 0, HEAD_DIM), dtype=np.float32)
-    for layer in range(NUM_LAYERS):
+    empty = np.zeros((1, model.num_heads, 0, model.head_dim), dtype=np.float32)
+    for layer in range(model.num_layers):
         for side in ("decoder", "encoder"):
             for kind in ("key", "value"):
                 past[f"past_key_values.{layer}.{side}.{kind}"] = empty
@@ -67,7 +82,7 @@ def next_token(
         "encoder_hidden_states": hidden,
         "use_cache_branch": np.array([False], dtype=np.bool_),
     }
-    inputs.update(empty_past())
+    inputs.update(empty_past(model))
     outputs = model.decoder.run(["logits"], inputs)
     logits = np.asarray(outputs[0], dtype=np.float32)
     return int(np.argmax(logits[0, -1]))
