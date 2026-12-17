@@ -8,4 +8,4 @@ dev = true                 # true: save every recording to log/audio/ (bug-hunt 
 "new line" = "shift_enter"
 "backspace" = "ctrl_backspace"
 "delete line" = "delete_typed"
-"flag that" = "flag"
+"mark that" = "flag"
