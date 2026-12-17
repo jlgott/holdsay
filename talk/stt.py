@@ -60,20 +60,23 @@ def next_token(
     hidden: npt.NDArray[np.float32],
     tokens: list[int],
 ) -> int:
-    inputs: dict[str, npt.NDArray[np.float32] | npt.NDArray[np.int64] | npt.NDArray[np.bool_]] = {
+    inputs: dict[
+        str, npt.NDArray[np.float32] | npt.NDArray[np.int64] | npt.NDArray[np.bool_]
+    ] = {
         "input_ids": np.array([tokens], dtype=np.int64),
         "encoder_hidden_states": hidden,
         "use_cache_branch": np.array([False], dtype=np.bool_),
     }
     inputs.update(empty_past())
     outputs = model.decoder.run(["logits"], inputs)
-    logits: npt.NDArray[np.float32] = outputs[0]
+    logits = np.asarray(outputs[0], dtype=np.float32)
     return int(np.argmax(logits[0, -1]))
 
 
 def transcribe(model: Moonshine, samples: npt.NDArray[np.float32]) -> str:
     audio = normalise(samples.astype(np.float32)).reshape(1, -1)
-    hidden: npt.NDArray[np.float32] = model.encoder.run(None, {"input_values": audio})[0]
+    encoded = model.encoder.run(None, {"input_values": audio})
+    hidden = np.asarray(encoded[0], dtype=np.float32)
     max_tokens = max(1, int(len(samples) / SAMPLE_RATE * TOKENS_PER_SECOND))
     tokens: list[int] = [START_TOKEN]
     for _ in range(max_tokens):
