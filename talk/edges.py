@@ -38,8 +38,6 @@ from talk.core import (
 from talk.log import LOG_DIR
 from talk.stt import Moonshine, transcribe
 
-HOTKEY = keyboard.Key.ctrl_r
-
 
 @dataclass(slots=True)
 class Mic:
@@ -53,6 +51,11 @@ class Mic:
     )
 
 
+@dataclass(slots=True)
+class Held:
+    down: bool = False
+
+
 @dataclass(frozen=True, slots=True)
 class Edges:
     actions: queue.Queue[Action]
@@ -62,23 +65,35 @@ class Edges:
 
 
 def on_press(
-    actions: queue.Queue[Action], key: keyboard.Key | keyboard.KeyCode | None
+    actions: queue.Queue[Action],
+    hotkey: keyboard.Key,
+    held: Held,
+    key: keyboard.Key | keyboard.KeyCode | None,
 ) -> None:
-    if key == HOTKEY:
+    """Windows repeats key-down while held: post HotkeyDown only the first time."""
+    if key == hotkey and not held.down:
+        held.down = True
         actions.put(HotkeyDown())
 
 
 def on_release(
-    actions: queue.Queue[Action], key: keyboard.Key | keyboard.KeyCode | None
+    actions: queue.Queue[Action],
+    hotkey: keyboard.Key,
+    held: Held,
+    key: keyboard.Key | keyboard.KeyCode | None,
 ) -> None:
-    if key == HOTKEY:
+    if key == hotkey:
+        held.down = False
         actions.put(HotkeyUp())
 
 
-def start_hotkey_listener(actions: queue.Queue[Action]) -> keyboard.Listener:
+def start_hotkey_listener(
+    actions: queue.Queue[Action], hotkey: keyboard.Key
+) -> keyboard.Listener:
+    held = Held()
     listener = keyboard.Listener(
-        on_press=partial(on_press, actions),
-        on_release=partial(on_release, actions),
+        on_press=partial(on_press, actions, hotkey, held),
+        on_release=partial(on_release, actions, hotkey, held),
     )
     listener.start()
     return listener

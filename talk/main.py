@@ -16,7 +16,7 @@ MODEL_DIR = Path(__file__).resolve().parent.parent / "models" / "moonshine-tiny"
 def main() -> None:
     actions: queue.Queue[Action] = queue.Queue()
     edges = Edges(actions, load_model(MODEL_DIR), Mic(), keyboard.Controller())
-    start_hotkey_listener(actions)
+    start_hotkey_listener(actions, keyboard.Key.ctrl_l)
     state = State("idle", "", False, ())
     print("Ready. Hold Right Ctrl and speak. Ctrl+C to quit.")
     while True:
