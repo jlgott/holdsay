@@ -1,0 +1,9 @@
+[project]
+name = "talk"
+version = "0.1.0"
+description = "Offline push-to-talk dictation"
+requires-python = ">=3.11"
+dependencies = ["onnxruntime", "tokenizers", "numpy", "sounddevice", "pynput"]
+
+[dependency-groups]
+dev = ["ruff", "ty"]
