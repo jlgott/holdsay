@@ -14,7 +14,13 @@ Samples = npt.NDArray[np.float32]
 
 Mode = Literal["idle", "recording", "transcribing"]
 Key = Literal["enter", "shift_enter", "ctrl_backspace", "backspace"]
-COMMAND_PHRASES: tuple[str, ...] = ("enter", "new line", "backspace", "delete line")
+COMMAND_PHRASES: tuple[str, ...] = (
+    "enter",
+    "new line",
+    "backspace",
+    "delete line",
+    "flag that",
+)
 
 
 # State
@@ -55,7 +61,12 @@ class Failed:
     message: str
 
 
-Action = HotkeyDown | HotkeyUp | AudioCaptured | TextReady | Failed
+@dataclass(frozen=True, slots=True, eq=False)
+class FlagSaved:
+    path: str
+
+
+Action = HotkeyDown | HotkeyUp | AudioCaptured | TextReady | Failed | FlagSaved
 
 
 # Effects: things to do
@@ -88,11 +99,16 @@ class Press:
 
 
 @dataclass(frozen=True, slots=True, eq=False)
+class SaveFlag:
+    pass
+
+
+@dataclass(frozen=True, slots=True, eq=False)
 class Log:
     message: str
 
 
-Effect = StartMic | StopMic | Transcribe | TypeText | Press | Log
+Effect = StartMic | StopMic | Transcribe | TypeText | Press | SaveFlag | Log
 
 
 def clean_word(word: str) -> str:
@@ -122,6 +138,8 @@ def command_effect(phrase: str, typed_length: int) -> Effect:
             return Press("ctrl_backspace", 1)
         case "delete line":
             return Press("backspace", typed_length)
+        case "flag that":
+            return SaveFlag()
         case _:
             return Log(f"unknown command: {phrase}")
 
@@ -137,7 +155,8 @@ def finish(state: State, text: str) -> tuple[State, list[Effect]]:
         effects.append(TypeText(last_typed))
     if phrase != "":
         effects.append(command_effect(phrase, len(last_typed)))
-        last_typed = ""
+        if phrase != "flag that":
+            last_typed = ""
     return State("idle", last_typed), effects
 
 
@@ -155,6 +174,8 @@ def update(state: State, action: Action) -> tuple[State, list[Effect]]:
             if text.strip() == "":
                 return State("idle", state.last_typed), []
             return finish(state, text)
+        case _, FlagSaved():
+            return state, []
         case _, Failed(message=message):
             return State("idle", state.last_typed), [Log(message)]
         case _:

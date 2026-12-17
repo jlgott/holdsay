@@ -3,8 +3,11 @@
 import queue
 import threading
 import time
+import wave
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from functools import partial
+from pathlib import Path
 
 import numpy as np
 import numpy.typing as npt
@@ -17,17 +20,20 @@ from talk.core import (
     AudioCaptured,
     Effect,
     Failed,
+    FlagSaved,
     HotkeyDown,
     HotkeyUp,
     Key,
     Log,
     Press,
+    SaveFlag,
     StartMic,
     StopMic,
     TextReady,
     Transcribe,
     TypeText,
 )
+from talk.log import LOG_DIR
 from talk.stt import Moonshine, transcribe
 
 HOTKEY = keyboard.Key.ctrl_r
@@ -37,6 +43,9 @@ HOTKEY = keyboard.Key.ctrl_r
 class Mic:
     chunks: list[npt.NDArray[np.float32]] = field(default_factory=list)
     stream: sd.InputStream | None = None
+    last_samples: npt.NDArray[np.float32] = field(
+        default_factory=lambda: np.zeros(0, dtype=np.float32)
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,8 +106,10 @@ def stop_mic(mic: Mic) -> npt.NDArray[np.float32]:
         mic.stream.close()
         mic.stream = None
     if len(mic.chunks) == 0:
-        return np.zeros(0, dtype=np.float32)
-    return np.concatenate(mic.chunks)
+        mic.last_samples = np.zeros(0, dtype=np.float32)
+    else:
+        mic.last_samples = np.concatenate(mic.chunks)
+    return mic.last_samples
 
 
 def transcribe_job(
@@ -130,6 +141,20 @@ def press_key(typer: keyboard.Controller, key: Key, times: int) -> None:
                 typer.tap(keyboard.Key.backspace)
 
 
+def save_flag(samples: npt.NDArray[np.float32], flags_dir: Path) -> str:
+    """Write samples as 16 kHz mono 16-bit wav. Return the path."""
+    flags_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H-%M-%S-%fZ")
+    path = flags_dir / f"{stamp}.wav"
+    pcm = (np.clip(samples, -1.0, 1.0) * 32767).astype("<i2")
+    with wave.open(str(path), "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(SAMPLE_RATE)
+        file.writeframes(pcm.tobytes())
+    return str(path)
+
+
 def run_effect(effect: Effect, edges: Edges) -> None:
     match effect:
         case StartMic():
@@ -150,5 +175,9 @@ def run_effect(effect: Effect, edges: Edges) -> None:
             edges.typer.type(text)
         case Press(key=key, times=times):
             press_key(edges.typer, key, times)
+        case SaveFlag():
+            edges.actions.put(
+                FlagSaved(save_flag(edges.mic.last_samples, LOG_DIR / "flags"))
+            )
         case Log(message=message):
             print(message)
