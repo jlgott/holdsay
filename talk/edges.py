@@ -18,7 +18,9 @@ from talk.core import (
     Failed,
     HotkeyDown,
     HotkeyUp,
+    Key,
     Log,
+    Press,
     StartMic,
     StopMic,
     TextReady,
@@ -109,6 +111,21 @@ def transcribe_job(
         actions.put(Failed(f"transcribe failed: {error}"))
 
 
+def press_key(typer: keyboard.Controller, key: Key, times: int) -> None:
+    for _ in range(times):
+        match key:
+            case "enter":
+                typer.tap(keyboard.Key.enter)
+            case "shift_enter":
+                with typer.pressed(keyboard.Key.shift):
+                    typer.tap(keyboard.Key.enter)
+            case "ctrl_backspace":
+                with typer.pressed(keyboard.Key.ctrl):
+                    typer.tap(keyboard.Key.backspace)
+            case "backspace":
+                typer.tap(keyboard.Key.backspace)
+
+
 def run_effect(effect: Effect, edges: Edges) -> None:
     match effect:
         case StartMic():
@@ -127,5 +144,7 @@ def run_effect(effect: Effect, edges: Edges) -> None:
             worker.start()
         case TypeText(text=text):
             edges.typer.type(text)
+        case Press(key=key, times=times):
+            press_key(edges.typer, key, times)
         case Log(message=message):
             print(message)

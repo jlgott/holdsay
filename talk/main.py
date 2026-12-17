@@ -5,7 +5,7 @@ from pathlib import Path
 
 from pynput import keyboard
 
-from talk.core import Action, Idle, State, update
+from talk.core import Action, State, update
 from talk.edges import Edges, Mic, run_effect, start_hotkey_listener
 from talk.stt import load_model
 
@@ -16,13 +16,13 @@ def main() -> None:
     actions: queue.Queue[Action] = queue.Queue()
     edges = Edges(actions, load_model(MODEL_DIR), Mic(), keyboard.Controller())
     start_hotkey_listener(actions)
-    state: State = Idle()
+    state = State("idle", "")
     print("Ready. Hold Right Ctrl and speak. Ctrl+C to quit.")
     while True:
         action = actions.get()
         new_state, effects = update(state, action)
-        if new_state != state:
-            print(type(new_state).__name__)
+        if new_state.mode != state.mode:
+            print(new_state.mode)
         state = new_state
         for effect in effects:
             run_effect(effect, edges)

@@ -1,6 +1,8 @@
 """Pure state machine: update(state, action) -> (new_state, effects). No IO here."""
 
+import string
 from dataclasses import dataclass
+from typing import Literal
 
 import numpy as np
 import numpy.typing as npt
@@ -10,26 +12,18 @@ MIN_SAMPLES: int = SAMPLE_RATE * 3 // 10  # 0.3 s
 
 Samples = npt.NDArray[np.float32]
 
+Mode = Literal["idle", "recording", "transcribing"]
+Key = Literal["enter", "shift_enter", "ctrl_backspace", "backspace"]
+COMMAND_PHRASES: tuple[str, ...] = ("enter", "new line", "backspace", "delete line")
+
 
 # State
 
 
 @dataclass(frozen=True, slots=True)
-class Idle:
-    pass
-
-
-@dataclass(frozen=True, slots=True)
-class Recording:
-    pass
-
-
-@dataclass(frozen=True, slots=True)
-class Transcribing:
-    pass
-
-
-State = Idle | Recording | Transcribing
+class State:
+    mode: Mode
+    last_typed: str  # exact string talk last typed, leading space included
 
 
 # Actions: things that happened
@@ -87,28 +81,79 @@ class TypeText:
 
 
 @dataclass(frozen=True, slots=True, eq=False)
+class Press:
+    key: Key
+    times: int
+
+
+@dataclass(frozen=True, slots=True, eq=False)
 class Log:
     message: str
 
 
-Effect = StartMic | StopMic | Transcribe | TypeText | Log
+Effect = StartMic | StopMic | Transcribe | TypeText | Press | Log
+
+
+def clean_word(word: str) -> str:
+    return word.lower().strip(string.punctuation)
+
+
+def split_command(text: str) -> tuple[str, str]:
+    """Return (text before the command, command phrase). Phrase is "" if none."""
+    words = text.split()
+    for size in (2, 1):
+        if len(words) < size:
+            continue
+        phrase = " ".join(clean_word(word) for word in words[-size:])
+        if phrase in COMMAND_PHRASES:
+            before = " ".join(words[:-size]).removesuffix(",")
+            return before, phrase
+    return " ".join(words), ""
+
+
+def command_effect(phrase: str, typed_length: int) -> Effect:
+    match phrase:
+        case "enter":
+            return Press("enter", 1)
+        case "new line":
+            return Press("shift_enter", 1)
+        case "backspace":
+            return Press("ctrl_backspace", 1)
+        case "delete line":
+            return Press("backspace", typed_length)
+        case _:
+            return Log(f"unknown command: {phrase}")
+
+
+def finish(state: State, text: str) -> tuple[State, list[Effect]]:
+    """A transcript arrived: type the text, then run the command at its end."""
+    before, phrase = split_command(text)
+    effects: list[Effect] = []
+    last_typed = state.last_typed
+    if before != "":
+        last_typed = before
+        effects.append(TypeText(before))
+    if phrase != "":
+        effects.append(command_effect(phrase, len(last_typed)))
+        last_typed = ""
+    return State("idle", last_typed), effects
 
 
 def update(state: State, action: Action) -> tuple[State, list[Effect]]:
-    match state, action:
-        case Idle(), HotkeyDown():
-            return Recording(), [StartMic()]
-        case Recording(), HotkeyUp():
-            return Transcribing(), [StopMic()]
-        case Transcribing(), AudioCaptured(samples=samples):
+    match state.mode, action:
+        case "idle", HotkeyDown():
+            return State("recording", state.last_typed), [StartMic()]
+        case "recording", HotkeyUp():
+            return State("transcribing", state.last_typed), [StopMic()]
+        case "transcribing", AudioCaptured(samples=samples):
             if len(samples) < MIN_SAMPLES:
-                return Idle(), []
-            return Transcribing(), [Transcribe(samples)]
-        case Transcribing(), TextReady(text=text):
+                return State("idle", state.last_typed), []
+            return state, [Transcribe(samples)]
+        case "transcribing", TextReady(text=text):
             if text.strip() == "":
-                return Idle(), []
-            return Idle(), [TypeText(text)]
+                return State("idle", state.last_typed), []
+            return finish(state, text)
         case _, Failed(message=message):
-            return Idle(), [Log(message)]
+            return State("idle", state.last_typed), [Log(message)]
         case _:
             return state, []
