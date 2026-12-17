@@ -7,7 +7,7 @@ from typing import get_args
 
 from pynput import keyboard
 
-from talk.core import Command
+from talk.core import Command, to_command
 
 COMMAND_NAMES: tuple[str, ...] = get_args(Command)
 
@@ -21,14 +21,13 @@ class Settings:
 
 
 def read_command(phrase: str, name: str) -> Command:
-    match name:
-        case "enter" | "shift_enter" | "ctrl_backspace" | "delete_typed" | "flag":
-            return name
-        case _:
-            raise ValueError(
-                f"settings.toml: command '{name}' (for '{phrase}') is not one of "
-                f"{', '.join(COMMAND_NAMES)}"
-            )
+    command = to_command(name)
+    if command is None:
+        raise ValueError(
+            f"settings.toml: command '{name}' (for '{phrase}') is not one of "
+            f"{', '.join(COMMAND_NAMES)}"
+        )
+    return command
 
 
 def load_settings(path: Path) -> Settings:

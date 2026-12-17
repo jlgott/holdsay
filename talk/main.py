@@ -17,7 +17,7 @@ def main() -> None:
     actions: queue.Queue[Action] = queue.Queue()
     edges = Edges(actions, load_model(MODEL_DIR), Mic(), keyboard.Controller())
     start_hotkey_listener(actions)
-    state = State("idle", "")
+    state = State("idle", "", False, ())
     print("Ready. Hold Right Ctrl and speak. Ctrl+C to quit.")
     while True:
         action = actions.get()

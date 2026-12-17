@@ -11,13 +11,17 @@ from talk.core import (
     SAMPLE_RATE,
     Action,
     AudioCaptured,
+    Command,
     Failed,
     FlagSaved,
     HotkeyDown,
     HotkeyUp,
+    Started,
     TextReady,
+    to_command,
 )
 
+Logged = str | int | float | bool | list[list[str]]
 LOG_DIR = Path(__file__).resolve().parent.parent / "log"
 
 
@@ -47,19 +51,34 @@ def append_action(log_dir: Path, action: Action) -> None:
         file.write(action_line(action, now) + "\n")
 
 
+def parse_started(data: dict[str, Logged]) -> Started:
+    pairs = data["commands"]
+    if not isinstance(pairs, list):
+        raise TypeError("Started in log has no commands list")
+    commands: list[tuple[str, Command]] = []
+    for phrase, name in pairs:
+        command = to_command(name)
+        if command is None:
+            raise ValueError(f"unknown command in log: {name}")
+        commands.append((phrase, command))
+    return Started(str(data["model"]), bool(data["dev"]), tuple(commands))
+
+
 def parse_action(line: str) -> Action:
     """Read one log line back into an action. Audio comes back as zeros."""
-    data: dict[str, str | int | float] = json.loads(line)
+    data: dict[str, Logged] = json.loads(line)
     match data["action"]:
+        case "Started":
+            return parse_started(data)
         case "HotkeyDown":
             return HotkeyDown()
         case "HotkeyUp":
             return HotkeyUp()
         case "AudioCaptured":
-            length = round(float(data["seconds"]) * SAMPLE_RATE)
+            length = round(float(str(data["seconds"])) * SAMPLE_RATE)
             return AudioCaptured(np.zeros(length, dtype=np.float32))
         case "TextReady":
-            return TextReady(str(data["text"]), int(data["transcribe_ms"]))
+            return TextReady(str(data["text"]), int(str(data["transcribe_ms"])))
         case "Failed":
             return Failed(str(data["message"]))
         case "FlagSaved":

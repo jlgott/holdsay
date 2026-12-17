@@ -8,7 +8,7 @@ from talk.log import parse_action
 
 
 def replay(path: Path) -> None:
-    state = State("idle", "")
+    state = State("idle", "", False, ())
     lines = path.read_text(encoding="utf-8").splitlines()
     for number, line in enumerate(lines, start=1):
         action = parse_action(line)

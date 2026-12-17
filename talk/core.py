@@ -1,7 +1,7 @@
 """Pure state machine: update(state, action) -> (new_state, effects). No IO here."""
 
 import string
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 import numpy as np
@@ -16,13 +16,7 @@ Mode = Literal["idle", "recording", "transcribing"]
 Key = Literal["enter", "shift_enter", "ctrl_backspace", "backspace"]
 Which = Literal["current", "previous"]
 Command = Literal["enter", "shift_enter", "ctrl_backspace", "delete_typed", "flag"]
-COMMAND_PHRASES: tuple[str, ...] = (
-    "enter",
-    "new line",
-    "backspace",
-    "delete line",
-    "flag that",
-)
+Commands = tuple[tuple[str, Command], ...]  # (what you say, what it does)
 
 
 # State
@@ -32,9 +26,18 @@ COMMAND_PHRASES: tuple[str, ...] = (
 class State:
     mode: Mode
     last_typed: str  # exact string talk last typed, leading space included
+    dev: bool
+    commands: Commands
 
 
 # Actions: things that happened
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class Started:
+    model: str
+    dev: bool
+    commands: Commands
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -68,7 +71,7 @@ class FlagSaved:
     path: str
 
 
-Action = HotkeyDown | HotkeyUp | AudioCaptured | TextReady | Failed | FlagSaved
+Action = Started | HotkeyDown | HotkeyUp | AudioCaptured | TextReady | Failed | FlagSaved
 
 
 # Effects: things to do
@@ -117,68 +120,76 @@ def clean_word(word: str) -> str:
     return word.lower().strip(string.punctuation)
 
 
-def split_command(text: str) -> tuple[str, str]:
-    """Return (text before the command, command phrase). Phrase is "" if none."""
+def to_command(name: str) -> Command | None:
+    match name:
+        case "enter" | "shift_enter" | "ctrl_backspace" | "delete_typed" | "flag":
+            return name
+        case _:
+            return None
+
+
+def split_command(text: str, commands: Commands) -> tuple[str, Command | None]:
+    """Return (text before the command, command). Longest phrase wins."""
     words = text.split()
-    for size in (2, 1):
-        if len(words) < size:
-            continue
-        phrase = " ".join(clean_word(word) for word in words[-size:])
-        if phrase in COMMAND_PHRASES:
-            before = " ".join(words[:-size]).removesuffix(",")
-            return before, phrase
-    return " ".join(words), ""
+    longest = max((len(phrase.split()) for phrase, _ in commands), default=0)
+    for size in range(min(longest, len(words)), 0, -1):
+        spoken = " ".join(clean_word(word) for word in words[-size:])
+        for phrase, command in commands:
+            if phrase == spoken:
+                before = " ".join(words[:-size]).removesuffix(",")
+                return before, command
+    return " ".join(words), None
 
 
-def command_effect(phrase: str, typed_length: int, alone: bool) -> Effect:
-    match phrase:
+def command_effect(command: Command, typed_length: int, alone: bool) -> Effect:
+    match command:
         case "enter":
             return Press("enter", 1)
-        case "new line":
+        case "shift_enter":
             return Press("shift_enter", 1)
-        case "backspace":
+        case "ctrl_backspace":
             return Press("ctrl_backspace", 1)
-        case "delete line":
+        case "delete_typed":
             return Press("backspace", typed_length)
-        case "flag that":
+        case "flag":
             return SaveFlag("previous" if alone else "current")
-        case _:
-            return Log(f"unknown command: {phrase}")
 
 
 def finish(state: State, text: str) -> tuple[State, list[Effect]]:
     """A transcript arrived: type the text, then run the command at its end."""
-    before, phrase = split_command(text)
+    before, command = split_command(text, state.commands)
     effects: list[Effect] = []
     last_typed = state.last_typed
     if before != "":
         space = " " if state.last_typed != "" else ""
         last_typed = space + before
         effects.append(TypeText(last_typed))
-    if phrase != "":
-        effects.append(command_effect(phrase, len(last_typed), before == ""))
-        if phrase != "flag that":
+    if command is not None:
+        effects.append(command_effect(command, len(last_typed), before == ""))
+        if command != "flag":
             last_typed = ""
-    return State("idle", last_typed), effects
+    return replace(state, mode="idle", last_typed=last_typed), effects
 
 
 def update(state: State, action: Action) -> tuple[State, list[Effect]]:
     match state.mode, action:
+        case _, Started(dev=dev, commands=commands):
+            return replace(state, dev=dev, commands=commands), []
         case "idle", HotkeyDown():
-            return State("recording", state.last_typed), [StartMic()]
+            return replace(state, mode="recording"), [StartMic()]
         case "recording", HotkeyUp():
-            return State("transcribing", state.last_typed), [StopMic()]
+            return replace(state, mode="transcribing"), [StopMic()]
         case "transcribing", AudioCaptured(samples=samples):
             if len(samples) < MIN_SAMPLES:
-                return State("idle", state.last_typed), []
+                return replace(state, mode="idle"), []
             return state, [Transcribe(samples)]
         case "transcribing", TextReady(text=text):
             if text.strip() == "":
-                return State("idle", state.last_typed), []
+                return replace(state, mode="idle"), []
             return finish(state, text)
         case _, FlagSaved():
             return state, []
         case _, Failed(message=message):
-            return State("idle", state.last_typed), [Log(message)]
+            return replace(state, mode="idle"), [Log(message)]
         case _:
             return state, []
