@@ -5,7 +5,9 @@ Offline push-to-talk dictation for Windows. Moonshine tiny (fp32 ONNX) runs on y
 Run:
 
     uv sync
-    uv run python -m holdsay.main
+    uv run python -m holdsay
+
+The first `uv sync` needs internet to fetch the Python libraries. After that, holdsay runs fully offline.
 
 Hold the hotkey (Left Ctrl by default), speak, release. The text is pasted into the focused window; your clipboard is restored afterwards.
 Ctrl+C in the console to quit.
