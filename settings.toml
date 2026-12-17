@@ -1,7 +1,7 @@
 # talk settings. Restart talk after editing.
 hotkey = "ctrl_l"          # a pynput Key name: ctrl_l, ctrl_r, caps_lock, f9, ...
 model = "moonshine-tiny-fp32"   # a folder name inside models/
-dev = true                 # true: save every recording to log/audio/ (bug-hunt phase)
+dev = false                # true: save every recording to log/audio/ (for bug hunting)
 
 [commands]                 # "what you say" = "what it does"
 "enter" = "enter"
