@@ -44,4 +44,4 @@ Python first, all bugs fixed in Python, then a straight port to Rust. So:
 - `talk/settings.py` — load and validate `settings.toml`.
 - `settings.toml` — hotkey, model, dev mode, spoken commands. The one place to change them.
 - `talk/main.py` — wiring and the loop only.
-- `models/moonshine-tiny/` — encoder/decoder uint8 ONNX + tokenizer, from onnx-community/moonshine-tiny-ONNX.
+- `models/moonshine-tiny-fp32/` — encoder/decoder fp32 ONNX + tokenizer. Any one precision variant per folder works; pick it in `settings.toml`.
