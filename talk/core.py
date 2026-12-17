@@ -14,6 +14,7 @@ Samples = npt.NDArray[np.float32]
 
 Mode = Literal["idle", "recording", "transcribing"]
 Key = Literal["enter", "shift_enter", "ctrl_backspace", "backspace"]
+Which = Literal["current", "previous"]
 COMMAND_PHRASES: tuple[str, ...] = (
     "enter",
     "new line",
@@ -100,7 +101,7 @@ class Press:
 
 @dataclass(frozen=True, slots=True, eq=False)
 class SaveFlag:
-    pass
+    which: Which
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -128,7 +129,7 @@ def split_command(text: str) -> tuple[str, str]:
     return " ".join(words), ""
 
 
-def command_effect(phrase: str, typed_length: int) -> Effect:
+def command_effect(phrase: str, typed_length: int, alone: bool) -> Effect:
     match phrase:
         case "enter":
             return Press("enter", 1)
@@ -139,7 +140,7 @@ def command_effect(phrase: str, typed_length: int) -> Effect:
         case "delete line":
             return Press("backspace", typed_length)
         case "flag that":
-            return SaveFlag()
+            return SaveFlag("previous" if alone else "current")
         case _:
             return Log(f"unknown command: {phrase}")
 
@@ -154,7 +155,7 @@ def finish(state: State, text: str) -> tuple[State, list[Effect]]:
         last_typed = space + before
         effects.append(TypeText(last_typed))
     if phrase != "":
-        effects.append(command_effect(phrase, len(last_typed)))
+        effects.append(command_effect(phrase, len(last_typed), before == ""))
         if phrase != "flag that":
             last_typed = ""
     return State("idle", last_typed), effects

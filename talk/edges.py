@@ -43,6 +43,9 @@ HOTKEY = keyboard.Key.ctrl_r
 class Mic:
     chunks: list[npt.NDArray[np.float32]] = field(default_factory=list)
     stream: sd.InputStream | None = None
+    previous_samples: npt.NDArray[np.float32] = field(
+        default_factory=lambda: np.zeros(0, dtype=np.float32)
+    )
     last_samples: npt.NDArray[np.float32] = field(
         default_factory=lambda: np.zeros(0, dtype=np.float32)
     )
@@ -105,6 +108,7 @@ def stop_mic(mic: Mic) -> npt.NDArray[np.float32]:
         mic.stream.stop()
         mic.stream.close()
         mic.stream = None
+    mic.previous_samples = mic.last_samples
     if len(mic.chunks) == 0:
         mic.last_samples = np.zeros(0, dtype=np.float32)
     else:
@@ -175,9 +179,11 @@ def run_effect(effect: Effect, edges: Edges) -> None:
             edges.typer.type(text)
         case Press(key=key, times=times):
             press_key(edges.typer, key, times)
-        case SaveFlag():
-            edges.actions.put(
-                FlagSaved(save_flag(edges.mic.last_samples, LOG_DIR / "flags"))
-            )
+        case SaveFlag(which=which):
+            if which == "previous":
+                samples = edges.mic.previous_samples
+            else:
+                samples = edges.mic.last_samples
+            edges.actions.put(FlagSaved(save_flag(samples, LOG_DIR / "flags")))
         case Log(message=message):
             print(message)
