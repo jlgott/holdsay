@@ -131,8 +131,9 @@ def finish(state: State, text: str) -> tuple[State, list[Effect]]:
     effects: list[Effect] = []
     last_typed = state.last_typed
     if before != "":
-        last_typed = before
-        effects.append(TypeText(before))
+        space = " " if state.last_typed != "" else ""
+        last_typed = space + before
+        effects.append(TypeText(last_typed))
     if phrase != "":
         effects.append(command_effect(phrase, len(last_typed)))
         last_typed = ""
